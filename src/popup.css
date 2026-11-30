@@ -1,0 +1,185 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1d1d1f;
+  --muted: #6b6b70;
+  --border: #d4d4d8;
+  --control-bg: #f4f4f5;
+  --error: #b91c1c;
+  --row-selected: rgba(234, 88, 12, 0.12);
+  --graph-grid: #ececef;
+  --graph-zero: #a1a1aa;
+  --graph-text: #71717a;
+  --graph-band: rgba(37, 99, 235, 0.3);
+  --graph-selected-band: rgba(234, 88, 12, 0.7);
+  --graph-curve: #2563eb;
+  --graph-handle: #2563eb;
+  --graph-selected: #ea580c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18181b;
+    --fg: #f4f4f5;
+    --muted: #a1a1aa;
+    --border: #3f3f46;
+    --control-bg: #27272a;
+    --error: #f87171;
+    --row-selected: rgba(251, 146, 60, 0.15);
+    --graph-grid: #2a2a2f;
+    --graph-zero: #52525b;
+    --graph-text: #8b8b93;
+    --graph-band: rgba(96, 165, 250, 0.35);
+    --graph-selected-band: rgba(251, 146, 60, 0.75);
+    --graph-curve: #60a5fa;
+    --graph-handle: #60a5fa;
+    --graph-selected: #fb923c;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 600px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#tab-title {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.power {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#message {
+  min-height: 1.4em;
+  margin: 4px 0;
+  color: var(--muted);
+}
+
+#message.error {
+  color: var(--error);
+}
+
+#graph {
+  display: block;
+  width: 100%;
+  height: 220px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.preamp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+#peak-boost {
+  color: var(--muted);
+}
+
+.table-scroll {
+  max-height: 170px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+  padding: 4px 6px;
+}
+
+td {
+  padding: 2px 6px;
+}
+
+tr.selected td {
+  background: var(--row-selected);
+}
+
+#empty-hint {
+  margin: 8px;
+  color: var(--muted);
+}
+
+input[type='number'],
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--control-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+input[type='number'] {
+  width: 80px;
+}
+
+button {
+  cursor: pointer;
+  padding: 3px 10px;
+}
+
+button[name='remove'] {
+  padding: 1px 6px;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+dialog {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: 520px;
+}
+
+textarea {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "browseq",
+  "description": "Parametric equalizer for the current tab, with squiglink / AutoEQ import and export.",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "tabCapture", "offscreen", "storage"],
+  "action": {
+    "default_title": "browseq",
+    "default_popup": "popup.html"
+  }
+}

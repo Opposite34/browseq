@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>browseq</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <header>
+    <span id="tab-title"></span>
+    <label class="power"><input type="checkbox" id="power"> EQ on this tab</label>
+  </header>
+
+  <p id="message" role="status"></p>
+
+  <canvas id="graph" title="Double-click: add · Drag: freq/gain · Wheel: Q · Delete: remove"></canvas>
+
+  <section class="preamp">
+    <label>Preamp <input type="number" id="preamp" min="-30" max="10" step="0.1"> dB</label>
+    <button id="auto-preamp" title="Set preamp to cancel the highest boost">Auto</button>
+    <span id="peak-boost"></span>
+  </section>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>On</th><th>Type</th><th>Freq (Hz)</th><th>Gain (dB)</th><th>Q</th><th></th></tr>
+      </thead>
+      <tbody id="filters"></tbody>
+    </table>
+    <p id="empty-hint">Double-click the graph or press “Add filter”.</p>
+  </div>
+
+  <div class="actions">
+    <button id="add">Add filter</button>
+    <button id="reset">Reset</button>
+    <span class="spacer"></span>
+    <button id="import-file">Import</button>
+    <button id="paste">Paste…</button>
+    <button id="export-file">Export</button>
+    <button id="copy">Copy</button>
+  </div>
+
+  <input type="file" id="file-input" accept=".txt,text/plain" hidden>
+
+  <dialog id="paste-dialog">
+    <form method="dialog">
+      <textarea id="paste-text" rows="10" spellcheck="false"
+        placeholder="Preamp: -6.2 dB&#10;Filter 1: ON PK Fc 105 Hz Gain -2.6 dB Q 0.70"></textarea>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button value="cancel">Cancel</button>
+        <button value="import">Import</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="filter-row">
+    <tr>
+      <td><input type="checkbox" name="enabled" title="Enabled"></td>
+      <td>
+        <select name="type">
+          <option value="peak">Peak</option>
+          <option value="lowshelf">Low shelf</option>
+          <option value="highshelf">High shelf</option>
+        </select>
+      </td>
+      <td><input type="number" name="freq" min="20" max="20000" step="1"></td>
+      <td><input type="number" name="gain" min="-30" max="30" step="0.1"></td>
+      <td><input type="number" name="q" min="0.1" max="10" step="0.01"></td>
+      <td><button name="remove" title="Remove">✕</button></td>
+    </tr>
+  </template>
+</body>
+</html>

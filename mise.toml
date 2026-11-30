@@ -1,0 +1,10 @@
+[tools]
+node = "24"
+
+[tasks.test]
+description = "Run unit tests"
+run = "node --test"
+
+[tasks.build]
+description = "Package src/ into dist/browseq.zip"
+run = "mkdir -p dist && rm -f dist/browseq.zip && cd src && zip -qr ../dist/browseq.zip ."
