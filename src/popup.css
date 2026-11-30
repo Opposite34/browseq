@@ -69,6 +69,10 @@ header {
   white-space: nowrap;
 }
 
+body.import-page {
+  width: auto;
+}
+
 #message {
   min-height: 1.4em;
   margin: 4px 0;

@@ -1,17 +1,22 @@
 import { responseDb } from './lib/biquad.js';
 import { LIMITS, clamp, emptyEq, makeFilter, sortByFreq } from './lib/eq.js';
 import { parseEq, serializeEq } from './lib/eq-file.js';
+import { hasOffscreenDocument, loadEq, loadHistory, saveEq, saveHistory, sendToOffscreen } from './lib/extension.js';
 import { createGraph } from './lib/graph.js';
+import { createHistory, current, record, redo, undo } from './lib/history.js';
 
-const STORAGE_KEY = 'eq';
 const EXPORT_FILE_NAME = 'browseq-eq.txt';
+const AUDIO_UPDATE_DELAY_MS = 400;
+const IMPORT_WINDOW = { url: 'import.html', type: 'popup', width: 460, height: 180 };
+const iconSet = (state) => Object.fromEntries([16, 32, 48, 128].map((size) => [size, `icons/${state}-${size}.png`]));
+const ACTIVE_ICON = iconSet('active');
+const IDLE_ICON = iconSet('idle');
 const PEAK_SCAN_FREQS = Array.from({ length: 512 }, (_, i) => 20 * 1000 ** (i / 511));
 
 const state = {
   eq: emptyEq(),
   selected: null,
   tabId: null,
-  activeTabIds: [],
 };
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +29,6 @@ const elements = {
   filters: $('filters'),
   emptyHint: $('empty-hint'),
   rowTemplate: $('filter-row'),
-  fileInput: $('file-input'),
   pasteDialog: $('paste-dialog'),
   pasteText: $('paste-text'),
 };
@@ -57,24 +61,49 @@ function peakBoostDb() {
   return Math.max(0, ...responseDb(enabled, PEAK_SCAN_FREQS));
 }
 
-let syncScheduled = false;
-function scheduleSync() {
-  if (syncScheduled) return;
-  syncScheduled = true;
-  requestAnimationFrame(async () => {
-    syncScheduled = false;
-    chrome.storage.local.set({ [STORAGE_KEY]: state.eq });
-    if (state.activeTabIds.length === 0) return;
-    const response = await sendToOffscreen({ type: 'update', eq: state.eq });
-    if (!response?.ok) showMessage(response?.error ?? 'Failed to update audio', { error: true });
-  });
+let pendingSync = null;
+let history = createHistory(emptyEq());
+
+function recordHistory() {
+  const next = record(history, state.eq);
+  if (next === history) return;
+  history = next;
+  saveHistory(history);
 }
 
-function commit({ rebuildTable = false } = {}) {
+async function syncNow() {
+  clearTimeout(pendingSync);
+  pendingSync = null;
+  recordHistory();
+  try {
+    await saveEq(state.eq);
+  } catch (error) {
+    showMessage(error.message, { error: true });
+  }
+}
+
+function scheduleSync() {
+  clearTimeout(pendingSync);
+  pendingSync = setTimeout(syncNow, AUDIO_UPDATE_DELAY_MS);
+}
+
+function commit({ rebuildTable = false, sync = true } = {}) {
   if (rebuildTable) renderTable();
   renderPreamp();
   graph.draw(state.eq, state.selected);
-  scheduleSync();
+  if (sync) scheduleSync();
+}
+
+async function stepHistory(move) {
+  if (pendingSync) await syncNow();
+  const next = move(history);
+  if (next === history) return;
+  history = next;
+  saveHistory(history);
+  state.eq = current(history);
+  state.selected = null;
+  commit({ rebuildTable: true, sync: false });
+  await syncNow();
 }
 
 function select(filter) {
@@ -122,7 +151,7 @@ function createRow(filter) {
       const value = event.target.valueAsNumber;
       if (Number.isNaN(value)) return;
       filter[name] = clamp(value, LIMITS[name]);
-      commit();
+      commit({ sync: false });
     });
     field(name).addEventListener('change', () => commit({ rebuildTable: true }));
   }
@@ -141,15 +170,6 @@ function renderTable() {
   });
   elements.filters.replaceChildren(...rows);
   elements.emptyHint.hidden = rows.length > 0;
-}
-
-function sendToOffscreen(message) {
-  return chrome.runtime.sendMessage({ target: 'offscreen', ...message });
-}
-
-async function hasOffscreenDocument() {
-  const contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
-  return contexts.length > 0;
 }
 
 async function fetchActiveTabIds() {
@@ -176,6 +196,12 @@ async function stopEq() {
   if ((await fetchActiveTabIds()).length === 0) await chrome.offscreen.closeDocument();
 }
 
+async function refreshPowerState() {
+  const active = (await fetchActiveTabIds()).includes(state.tabId);
+  elements.power.checked = active;
+  await chrome.action.setIcon({ tabId: state.tabId, path: active ? ACTIVE_ICON : IDLE_ICON });
+}
+
 async function togglePower(on) {
   showMessage('');
   try {
@@ -184,8 +210,7 @@ async function togglePower(on) {
   } catch (error) {
     showMessage(error.message, { error: true });
   }
-  state.activeTabIds = await fetchActiveTabIds();
-  elements.power.checked = state.activeTabIds.includes(state.tabId);
+  await refreshPowerState();
 }
 
 function applyImport(text) {
@@ -213,10 +238,11 @@ function bindControls() {
   elements.preamp.addEventListener('input', (event) => {
     if (Number.isNaN(event.target.valueAsNumber)) return;
     state.eq.preamp = clamp(event.target.valueAsNumber, LIMITS.preamp);
-    commit();
+    commit({ sync: false });
   });
   elements.preamp.addEventListener('change', () => {
     elements.preamp.value = state.eq.preamp.toFixed(1);
+    commit();
   });
   $('auto-preamp').addEventListener('click', () => {
     state.eq.preamp = clamp(-Math.ceil(peakBoostDb() * 10) / 10, LIMITS.preamp);
@@ -230,12 +256,7 @@ function bindControls() {
     commit({ rebuildTable: true });
   });
 
-  $('import-file').addEventListener('click', () => elements.fileInput.click());
-  elements.fileInput.addEventListener('change', async () => {
-    const [file] = elements.fileInput.files;
-    if (file) applyImport(await file.text());
-    elements.fileInput.value = '';
-  });
+  $('import-file').addEventListener('click', () => chrome.windows.create(IMPORT_WINDOW));
 
   $('paste').addEventListener('click', () => {
     elements.pasteText.value = '';
@@ -251,9 +272,19 @@ function bindControls() {
     showMessage('Copied to clipboard');
   });
 
+  window.addEventListener('pagehide', () => {
+    if (pendingSync) syncNow();
+  });
+
   document.addEventListener('keydown', (event) => {
-    const typing = event.target.closest('input, select, textarea');
-    if (!typing && state.selected && (event.key === 'Delete' || event.key === 'Backspace')) {
+    if (event.target.closest('input:not([type="checkbox"]), select, textarea')) return;
+    const key = event.key.toLowerCase();
+    if (event.ctrlKey || event.metaKey) {
+      if (key === 'z' && !event.shiftKey) stepHistory(undo);
+      else if (key === 'y' || (key === 'z' && event.shiftKey)) stepHistory(redo);
+      else return;
+      event.preventDefault();
+    } else if (state.selected && (key === 'delete' || key === 'backspace')) {
       removeFilter(state.selected);
     }
   });
@@ -265,12 +296,13 @@ async function init() {
   state.tabId = tab.id;
   elements.tabTitle.textContent = tab.title ?? '';
 
-  const stored = await chrome.storage.local.get(STORAGE_KEY);
-  if (stored[STORAGE_KEY]) state.eq = stored[STORAGE_KEY];
+  state.eq = (await loadEq()) ?? emptyEq();
+  const storedHistory = await loadHistory();
+  history = storedHistory ? record(storedHistory, state.eq) : createHistory(state.eq);
+  saveHistory(history);
 
-  state.activeTabIds = await fetchActiveTabIds();
-  elements.power.checked = state.activeTabIds.includes(state.tabId);
-  commit({ rebuildTable: true });
+  await refreshPowerState();
+  commit({ rebuildTable: true, sync: false });
 }
 
 init();

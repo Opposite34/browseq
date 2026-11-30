@@ -8,3 +8,36 @@ run = "node --test"
 [tasks.build]
 description = "Package src/ into dist/browseq.zip"
 run = "mkdir -p dist && rm -f dist/browseq.zip && cd src && zip -qr ../dist/browseq.zip ."
+
+[tasks.crx]
+description = "Pack src/ into a signed dist/browseq.crx (set CHROME to a Chromium binary)"
+run = '''
+set -e
+mkdir -p dist .secrets
+profile=$(mktemp -d)
+key_flag=""
+[ -f .secrets/browseq.pem ] && key_flag="--pack-extension-key=$PWD/.secrets/browseq.pem"
+"${CHROME:-chromium}" --headless=new --no-sandbox --user-data-dir="$profile" --pack-extension="$PWD/src" $key_flag
+rm -rf "$profile"
+[ -f src.pem ] && mv src.pem .secrets/browseq.pem
+mv src.crx dist/browseq.crx
+'''
+
+[tasks.icons]
+description = "Regenerate src/icons/*.png (needs ImageMagick and the DejaVu Sans Condensed Bold font)"
+run = '''
+set -e
+mkdir -p src/icons
+for size in 16 32 48 128; do
+  radius=$((size / 5))
+  points=$((size * 8 / 16))
+  last=$((size - 1))
+  magick -size ${size}x${size} xc:none \
+    -fill '#c8b6ff' -draw "roundrectangle 0,0 $last,$last $radius,$radius" \
+    -font DejaVu-Sans-Condensed-Bold -pointsize $points -fill '#2e1065' -gravity center -annotate +0+0 beq \
+    src/icons/active-$size.png
+  magick -size ${size}x${size} xc:none \
+    -font DejaVu-Sans-Condensed-Bold -pointsize $points -fill '#8e8e96' -gravity center -annotate +0+0 beq \
+    src/icons/idle-$size.png
+done
+'''
